@@ -95,9 +95,6 @@ extern "C" const char* __ubsan_default_options()
 } // __ubsan_default_options
 #endif
 
-// NOLINTNEXTLINE(cert-dcl37-c,cert-dcl51-cpp,bugprone-reserved-identifier)
-extern "C" auto __llvm_profile_write_file(void) -> int;
-
 namespace
 {
     namespace fs = std::filesystem;
