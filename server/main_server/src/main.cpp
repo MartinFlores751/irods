@@ -90,6 +90,9 @@ extern "C" const char* __ubsan_default_options()
 } // __ubsan_default_options
 #endif
 
+// NOLINTNEXTLINE(cert-dcl37-c,cert-dcl51-cpp,bugprone-reserved-identifier)
+extern "C" auto __llvm_profile_write_file(void) -> int;
+
 namespace
 {
     namespace fs = std::filesystem;
@@ -588,10 +591,16 @@ Signals:
 
         if (child_pid > 0) {
             irods::notify_service_manager("MAINPID={}", child_pid);
+            if (0 != __llvm_profile_write_file()) {
+                log_server::error("Failed to write profile data!");
+            }
             _exit(0);
         }
 
         if (child_pid < 0) {
+            if (0 != __llvm_profile_write_file()) {
+                log_server::error("Failed to write profile data!");
+            }
             _exit(1);
         }
     } // daemonize_fork
@@ -603,6 +612,9 @@ Signals:
 
         // Become session leader.
         if (setsid() == -1) {
+            if (0 != __llvm_profile_write_file()) {
+                log_server::error("Failed to write profile data!");
+            }
             _exit(1);
         }
 
@@ -641,14 +653,23 @@ Signals:
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg)
         auto fd = open("/dev/null", O_RDWR);
         if (fd_stdin != fd) {
+            if (0 != __llvm_profile_write_file()) {
+                log_server::error("Failed to write profile data!");
+            }
             _exit(1);
         }
 
         if (dup2(fd, fd_stdout) != fd_stdout) {
+            if (0 != __llvm_profile_write_file()) {
+                log_server::error("Failed to write profile data!");
+            }
             _exit(1);
         }
 
         if (dup2(fd, fd_stderr) != fd_stderr) {
+            if (0 != __llvm_profile_write_file()) {
+                log_server::error("Failed to write profile data!");
+            }
             _exit(1);
         }
     } // daemonize
@@ -1095,6 +1116,9 @@ Signals:
             // In the case of C++, this is necessary to avoid triggering destructors. Triggering a destructor
             // could result in assertions made by the struct/class being violatied. For some data types,
             // violating an assertion results in program termination (i.e. SIGABRT).
+            if (0 != __llvm_profile_write_file()) {
+                log_server::error("Failed to write profile data!");
+            }
             _exit(1);
         }
         else if (-1 == g_pid_af) {
@@ -1331,6 +1355,9 @@ Signals:
                 // In the case of C++, this is necessary to avoid triggering destructors. Triggering a destructor
                 // could result in assertions made by the struct/class being violatied. For some data types,
                 // violating an assertion results in program termination (i.e. SIGABRT).
+                if (0 != __llvm_profile_write_file()) {
+                    log_server::error("Failed to write profile data!");
+                }
                 _exit(1);
             }
             else if (g_pid_ds > 0) {

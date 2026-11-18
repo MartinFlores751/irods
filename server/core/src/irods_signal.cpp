@@ -31,11 +31,15 @@ namespace
     std::array<char, g_max_path_size> g_stacktrace_dir;
 } // anonymous namespace
 
+// NOLINTNEXTLINE(cert-dcl37-c,cert-dcl51-cpp,bugprone-reserved-identifier)
+extern "C" auto __llvm_profile_write_file(void) -> int;
+
 extern "C"
 void stacktrace_signal_handler(int _signal)
 {
     timespec ts; // NOLINT(cppcoreguidelines-pro-type-member-init)
     if (clock_gettime(CLOCK_REALTIME, &ts) != 0) {
+        __llvm_profile_write_file();
         _exit(_signal);
     }
 
@@ -87,6 +91,7 @@ void stacktrace_signal_handler(int _signal)
         }
     }
 
+    __llvm_profile_write_file();
     _exit(_signal);
 } // stacktrace_signal_handler
 
