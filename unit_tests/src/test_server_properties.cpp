@@ -48,7 +48,7 @@ TEST_CASE("server_properties is threadsafe", "[thread-safety]")
             irods::set_server_property(std::to_string(i), i);
         }
     });
-    irods::at_scope_exit([&a]() { a.join(); });
+    irods::at_scope_exit thread_joiner([&a]() { a.join(); });
     auto i = 0;
     while (i < limit) {
         auto key = std::to_string(i);
