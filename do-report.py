@@ -97,7 +97,7 @@ if res.returncode != 0:
 # NOTE: We can directly produce lcov using llvm-cov.
 #       However, it generates much more errors!
 final_lcov_file = Path('cov-thang.info')
-lcov_genny = ['llvm2lcov', '--branch-coverage', '--ignore-errors', 'inconsistent', '--exclude', '/opt/irods-externals/*' , '-o', final_lcov_file, temp_gen_file]
+lcov_genny = [shutil.which('llvm2lcov'), '--branch-coverage', '--ignore-errors', 'inconsistent', '--exclude', '/opt/irods-externals/*' , '-o', final_lcov_file, temp_gen_file]
 res = subprocess.run(lcov_genny, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 print(res.stdout.decode('utf-8'))
@@ -110,7 +110,7 @@ if res.returncode != 0:
 # Create website from lcov
 # ------------------------
 http_dir = Path('guh')
-res = subprocess.run(['genhtml', '-o', http_dir, final_lcov_file], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+res = subprocess.run([shutil.which('genhtml'), '-o', http_dir, final_lcov_file], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 print(res.stdout.decode('utf-8'))
 if res.returncode != 0:
