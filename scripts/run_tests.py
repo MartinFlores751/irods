@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -229,6 +230,7 @@ if __name__ == '__main__':
     # Guarantee that /var/lib/irods/log/test_mode_output.log is created so that tests which rely on reading log files
     # have a better chance of succeeding. See docs.irods.org/5.0.2/getting_started/running/#test-mode for more details.
     os.environ['IRODS_ENABLE_TEST_MODE'] = '1'
+    os.environ['LLVM_PROFILE_FILE'] = '/tmp/coverage/log-%p.profraw'
 
     IrodsController().restart(test_mode=True)
     results = run_tests_from_names(test_identifiers, args.buffer_test_output, args.xml_output, args.skip_until)
@@ -243,7 +245,7 @@ if __name__ == '__main__':
 
         profile_data_dir = pathlib.Path(profile).parent
 
-        if profile_data_dir.exist():
+        if profile_data_dir.exists():
             # Only care about the dir containng the profile data
             # TODO: Consider a set?
             data_to_process = list(profile_data_dir.glob('*.profraw'))
@@ -262,7 +264,7 @@ if __name__ == '__main__':
 
                 for line in res.stderr.decode('utf-8').splitlines():
                     if line_match := re.search(warning_match, line):
-                        files_to_ignore.add(Path(line_match.group(1)))
+                        files_to_ignore.add(pathlib.Path(line_match.group(1)))
                 
                 # Do we want to save these guys to be studied afterwards?
                 for file in files_to_ignore:
@@ -270,7 +272,7 @@ if __name__ == '__main__':
 
                 res = subprocess.run([*command_to_exec, *data_to_process], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 if res.returncode != 0:
-                    exit(res.returncode)
+                    sys.exit(res.returncode)
 
             # Remove raw data
             for file in data_to_process:
