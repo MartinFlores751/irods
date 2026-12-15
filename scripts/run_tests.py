@@ -6,11 +6,11 @@ except ImportError:
 
 import argparse
 import fnmatch
-import glob
 import itertools
 import json
 import logging
 import os
+import pathlib
 import shutil
 import subprocess
 import sys
@@ -241,37 +241,44 @@ if __name__ == '__main__':
         # Stop server to complete coverage
         IrodsController().stop()
 
-        profile_data_dir = os.path.dirname(profile)
+        profile_data_dir = pathlib.Path(profile).parent
 
-        # Only care about the dir containng the profile data
-        # TODO: Consider a set?
-        data_to_process = glob.glob(os.path.join(profile_data_dir, '*.profraw'))
+        if profile_data_dir.exist():
+            # Only care about the dir containng the profile data
+            # TODO: Consider a set?
+            data_to_process = list(profile_data_dir.glob('*.profraw'))
 
-        # Make a unique merge name
-        merged_profile_name = f'merged-data-{str(uuid.uuid1())}.profcooked'
+            # Make a unique merge name
+            merged_profile_name = f'merged-data-{str(uuid.uuid1())}.profcooked'
 
-        # Assume clang set in PATH
-        command_to_exec = [shutil.which('llvm-profdata'), 'merge', '--sparse', '-o', os.path.join(profile_data_dir, merged_profile_name)]
-        res = subprocess.run([*command_to_exec, *data_to_process], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-
-        # Handle case where some profile files could not be merged...
-        if res.returncode != 0:
-            warning_match = re.compile(r'warning: (.+\.profraw): .+')
-            files_to_ignore = set()
-
-            for line in res.stderr.decode('utf-8').splitlines():
-                if line_match := re.search(warning_match, line):
-                    files_to_ignore.add(Path(line_match.group(1)))
-            
-            # Do we want to save these guys to be studied afterwards?
-            for file in files_to_ignore:
-                data_to_process.remove(file)
-
+            # Assume clang set in PATH
+            command_to_exec = [shutil.which('llvm-profdata'), 'merge', '--sparse', '-o', profile_data_dir / merged_profile_name]
             res = subprocess.run([*command_to_exec, *data_to_process], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            if res.returncode != 0:
-                exit(res.returncode)
 
-        # Remove merged data
+            # Handle case where some profile files could not be merged...
+            if res.returncode != 0:
+                warning_match = re.compile(r'warning: (.+\.profraw): .+')
+                files_to_ignore = set()
+
+                for line in res.stderr.decode('utf-8').splitlines():
+                    if line_match := re.search(warning_match, line):
+                        files_to_ignore.add(Path(line_match.group(1)))
+                
+                # Do we want to save these guys to be studied afterwards?
+                for file in files_to_ignore:
+                    data_to_process.remove(file)
+
+                res = subprocess.run([*command_to_exec, *data_to_process], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                if res.returncode != 0:
+                    exit(res.returncode)
+
+            # Remove raw data
+            for file in data_to_process:
+                os.remove(file)
+
+            # Remove bad raw data
+            for file in files_to_ignore:
+                os.remove(file)
 
     if not results.wasSuccessful():
         sys.exit(1)
