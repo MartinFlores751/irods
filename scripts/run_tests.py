@@ -6,6 +6,7 @@ except ImportError:
 
 import argparse
 import fnmatch
+import glob
 import itertools
 import json
 import logging
@@ -14,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+import uuid
 
 from irods.configuration import IrodsConfig
 from irods.controller import IrodsController
@@ -227,7 +229,6 @@ if __name__ == '__main__':
     # Guarantee that /var/lib/irods/log/test_mode_output.log is created so that tests which rely on reading log files
     # have a better chance of succeeding. See docs.irods.org/5.0.2/getting_started/running/#test-mode for more details.
     os.environ['IRODS_ENABLE_TEST_MODE'] = '1'
-    os.environ['LLVM_PROFILE_FILE'] = '/tmp/coverage/log-%p.profraw'
 
     IrodsController().restart(test_mode=True)
     results = run_tests_from_names(test_identifiers, args.buffer_test_output, args.xml_output, args.skip_until)
@@ -236,7 +237,41 @@ if __name__ == '__main__':
     os.remove(univmss_testing)
     os.remove(hello_testing)
 
-    IrodsController().stop()
+    if profile := os.getenv('LLVM_PROFILE_FILE'):
+        # Stop server to complete coverage
+        IrodsController().stop()
+
+        profile_data_dir = os.path.dirname(profile)
+
+        # Only care about the dir containng the profile data
+        # TODO: Consider a set?
+        data_to_process = glob.glob(os.path.join(profile_data_dir, '*.profraw'))
+
+        # Make a unique merge name
+        merged_profile_name = f'merged-data-{str(uuid.uuid1())}.profcooked'
+
+        # Assume clang set in PATH
+        command_to_exec = [shutil.which('llvm-profdata'), 'merge', '--sparse', '-o', os.path.join(profile_data_dir, merged_profile_name)]
+        res = subprocess.run([*command_to_exec, *data_to_process], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+        # Handle case where some profile files could not be merged...
+        if res.returncode != 0:
+            warning_match = re.compile(r'warning: (.+\.profraw): .+')
+            files_to_ignore = set()
+
+            for line in res.stderr.decode('utf-8').splitlines():
+                if line_match := re.search(warning_match, line):
+                    files_to_ignore.add(Path(line_match.group(1)))
+            
+            # Do we want to save these guys to be studied afterwards?
+            for file in files_to_ignore:
+                data_to_process.remove(file)
+
+            res = subprocess.run([*command_to_exec, *data_to_process], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            if res.returncode != 0:
+                exit(res.returncode)
+
+        # Remove merged data
 
     if not results.wasSuccessful():
         sys.exit(1)
