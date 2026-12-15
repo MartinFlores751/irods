@@ -249,6 +249,7 @@ if __name__ == '__main__':
             # Only care about the dir containng the profile data
             # TODO: Consider a set?
             data_to_process = list(profile_data_dir.glob('*.profraw'))
+            data_to_process += list(profile_data_dir.glob('*.profcooked'))
 
             # Make a unique merge name
             merged_profile_name = f'merged-data-{str(uuid.uuid1())}.profcooked'
