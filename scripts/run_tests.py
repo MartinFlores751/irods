@@ -249,38 +249,40 @@ if __name__ == '__main__':
             # Only care about the dir containng the profile data
             # TODO: Consider a set?
             data_to_process = list(profile_data_dir.glob('*.profraw'))
-            data_to_process += list(profile_data_dir.glob('*.profcooked'))
+            # data_to_process += list(profile_data_dir.glob('*.profcooked'))
 
-            # Make a unique merge name
-            merged_profile_name = f'merged-data-{str(uuid.uuid1())}.profcooked'
+            MAX_FILES_PER_BATCH = 10
+            batch_num = 0
+            file_uuid = str(uuid.uuid1())
+            for i in range(0, len(data_to_process), MAX_FILES_PER_BATCH):
+                batch_num += 1
+                local_batch = data_to_process[i:i+MAX_FILES_PER_BATCH]
+                # Make a unique merge name
+                merged_profile_name = f'merged-data-batch-{batch_num}-{file_uuid}.profcooked'
 
-            # Assume clang set in PATH
-            command_to_exec = [shutil.which('llvm-profdata'), 'merge', '--sparse', '-o', profile_data_dir / merged_profile_name]
-            res = subprocess.run([*command_to_exec, *data_to_process], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                # Assume clang set in PATH
+                command_to_exec = [shutil.which('llvm-profdata'), 'merge', '--sparse', '-o', profile_data_dir / merged_profile_name]
+                res = subprocess.run([*command_to_exec, *local_batch], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
-            # Handle case where some profile files could not be merged...
-            if res.returncode != 0:
-                warning_match = re.compile(r'warning: (.+\.profraw): .+')
-                files_to_ignore = set()
-
-                for line in res.stderr.decode('utf-8').splitlines():
-                    if line_match := re.search(warning_match, line):
-                        files_to_ignore.add(pathlib.Path(line_match.group(1)))
-                
-                # Do we want to save these guys to be studied afterwards?
-                for file in files_to_ignore:
-                    data_to_process.remove(file)
-
-                res = subprocess.run([*command_to_exec, *data_to_process], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                # Handle case where some profile files could not be merged...
                 if res.returncode != 0:
-                    sys.exit(res.returncode)
+                    warning_match = re.compile(r'warning: (.+\.profraw): .+')
+                    files_to_ignore = set()
+
+                    for line in res.stderr.decode('utf-8').splitlines():
+                        if line_match := re.search(warning_match, line):
+                            files_to_ignore.add(pathlib.Path(line_match.group(1)))
+                    
+                    # Do we want to save these guys to be studied afterwards?
+                    for file in files_to_ignore:
+                        local_batch.remove(file)
+
+                    res = subprocess.run([*command_to_exec, *local_batch], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                    if res.returncode != 0:
+                        sys.exit(res.returncode)
 
             # Remove raw data
             for file in data_to_process:
-                os.remove(file)
-
-            # Remove bad raw data
-            for file in files_to_ignore:
                 os.remove(file)
 
     if not results.wasSuccessful():
